@@ -1,27 +1,81 @@
 <script type="text/javascript">//<![CDATA[
-XHR.poll(3, '<%=url([[admin]], [[services]], [[AdGuardHome]], [[status]])%>', null,
-	function(x, data) {
-		var tb = document.getElementById('AdGuardHome_status');
-		if (data && tb) {
-			if (data.running) {
-				tb.innerHTML = '<em><b><font color=green>AdGuardHome <%:RUNNING%></font></b></em>';
-			} else {
-				tb.innerHTML = '<em><b><font color=red>AdGuardHome <%:NOT RUNNING%></font></b></em>';
-			}
-			if (data.redirect)
-			{
-				tb.innerHTML+='<em><b><font color=green><%:Redirected%></font></b></em>'
-			} else {
-				tb.innerHTML+='<em><b><font color=red><%:Not redirect%></font></b></em>'	
-			}
-		}
+	var agh_status_url  = '<%=url([[admin]],[[services]],[[AdGuardHome]],[[status]])%>';
+	var agh_start_url   = '<%=url([[admin]],[[services]],[[AdGuardHome]],[[svcstart]])%>';
+	var agh_stop_url    = '<%=url([[admin]],[[services]],[[AdGuardHome]],[[svcstop]])%>';
+	var agh_restart_url = '<%=url([[admin]],[[services]],[[AdGuardHome]],[[svcrestart]])%>';
+	var agh_port = 3000;
+
+	function aghAct(url, delay) {
+		XHR.get(url, null, function() {
+			window.setTimeout(function() {
+				XHR.get(agh_status_url, null, function(x, d) { aghPaint(d); });
+			}, delay);
+		});
 	}
-);
-//]]>
-</script>
-<style>.mar-10 {margin-left: 50px; margin-right: 10px;}</style>
+
+	function aghOpen() {
+		window.open('http://' + window.location.hostname + ':' + agh_port + '/', '_blank');
+	}
+
+	function aghPaint(st) {
+		var tb = document.getElementById('agh_status_text');
+		if (!tb || !st) return;
+		if (st.port) agh_port = st.port;
+		var html = '<span class="agh-hero-status">';
+		if (st.running) {
+			html += '<span style="color:green">AdGuard Home 正在运行</span>';
+			html += ' <span style="color:green">[运行正常]</span>';
+			if (st.protected) {
+				html += '<span class="agh-note">已启用保护 · ' + (st.redirect ? '已重定向，DNS 过滤正在生效' : 'DNS 过滤正在生效') + '</span>';
+			} else {
+				html += '<span class="agh-note" style="color:#b7791f">过滤保护已暂停 · DNS 解析正常，但广告拦截未生效</span>';
+			}
+		} else {
+			html += '<span style="color:red">AdGuard Home 已停止</span>';
+			html += '<span class="agh-note">DNS 解析当前不可用</span>';
+		}
+		html += '</span><span class="agh-btns">';
+		if (st.running) {
+			html += '<input class="btn cbi-button cbi-button-action" type="button" value=" 打开 AdGuard Home Web " onclick="aghOpen()"/>';
+			html += '<input class="btn cbi-button cbi-button-reset" type="button" value=" 停止服务 " onclick="aghAct(agh_stop_url, 2000)"/>';
+			html += '<input class="btn cbi-button cbi-button-apply" type="button" value=" 重启服务 " onclick="aghAct(agh_restart_url, 6000)"/>';
+		} else {
+			html += '<input class="btn cbi-button cbi-button-apply important" type="button" value=" 启动服务 " onclick="aghAct(agh_start_url, 4000)"/>';
+		}
+		html += '</span>';
+		tb.innerHTML = html;
+	}
+
+	XHR.poll(5, agh_status_url, null, function(x, d) { aghPaint(d); });
+//]]></script>
+<style type="text/css">
+#tabmenu{display:none !important}
+/* 状态卡内排版与 IPTV Catchup 的 .tvod-hero-status / .tvod-hero-note / .tvod-hero-btns 同数值 */
+.agh-hero-status{display:block;font-size:13.5px;line-height:1.6;margin-bottom:12px}
+.agh-note{display:block;font-size:12px;opacity:.55;margin-top:4px}
+.agh-btns{display:flex;flex-wrap:wrap;gap:.4rem}
+.agh-btns .btn{margin:0}
+/* 标签卡片作为下方配置白卡的「卡片头」：同底色、同圆角、同阴影，与配置卡连成一张；
+   padding 不覆盖，沿用主题 .cbi-tabmenu 的 .5rem 1rem 0 1rem，与 IPTV Catchup 一致 */
+.agh-tabmenu{background-color:#fff;border-radius:.375rem .375rem 0 0;box-shadow:0 0 1rem 0 rgba(136,152,170,0.15);color:inherit;margin:1.25rem 0 0}
+.agh-tabmenu + .cbi-section{margin-top:0;border-radius:0 0 .375rem .375rem}
+/* 勾选框：argon 默认给 input[type=checkbox] 一个 1rem 上边距、给 label>input 一个 relative 偏移，
+   各页控件因此高低不一、框和文字贴在一起。统一去掉上边距与偏移，改为同行居中，
+   框后留 .4rem（与顶部按钮间隙同数值）。只作用于本插件三页的 .cbi-map 内。 */
+.cbi-map input[type="checkbox"]{margin:0 .4rem 0 0 !important;vertical-align:middle !important}
+.cbi-map label > input[type="checkbox"]{position:static !important;top:0 !important;right:0 !important;vertical-align:middle !important}
+/* 日志框/更新下载链接框：去掉右下角拖拽手柄；宽度铺满卡片并锁死，
+   高度按各自 rows 自然显示（不锁高度）。只作用于本插件三页的这两个文本框。 */
+.cbi-map textarea.cbi-input-textarea{resize:none !important}
+.cbi-map textarea#cbid\\.logview\\.1\\.conf,
+.cbi-map textarea#cbid\\.AdGuardHome\\.AdGuardHome\\.downloadlinks{display:block !important;width:100% !important;box-sizing:border-box !important;resize:none !important}
+/* 底部「更多选项」下拉框与「添加」按钮同一水平线：等高、垂直居中、去掉各自外边距 */
+.cbi-map .cbi-optionals select,
+.cbi-map .cbi-optionals input.cbi-button-fieldadd{vertical-align:middle !important;height:2.2rem !important;margin:0 !important}
+</style>
+
 <fieldset class="cbi-section">
-	<p id="AdGuardHome_status">
-		<em><%:Collecting data...%></em>
-	</p>
+	<legend><%:服务状态%></legend>
+	<p id="agh_status_text"><span><%:正在获取状态...%></span></p>
 </fieldset>
+<ul class="cbi-tabmenu agh-tabmenu"><li<% if (self.agh_tab or "base") == "base" then %> class="cbi-tab"<% end %>><a href="<%=url([[admin]],[[services]],[[AdGuardHome]],[[base]])%>">基础设置</a></li><li<% if self.agh_tab == "log" then %> class="cbi-tab"<% end %>><a href="<%=url([[admin]],[[services]],[[AdGuardHome]],[[log]])%>">日志</a></li><li<% if self.agh_tab == "manual" then %> class="cbi-tab"<% end %>><a href="<%=url([[admin]],[[services]],[[AdGuardHome]],[[manual]])%>">手动设置</a></li></ul>

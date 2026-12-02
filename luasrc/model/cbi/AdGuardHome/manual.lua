@@ -31,7 +31,8 @@ function gen_template_config()
 	f:close()
 	return table.concat(tbl, "\n")
 end
-m = Map("AdGuardHome")
+m = Map("AdGuardHome", "AdGuard Home")
+m.description = translate("Free and open source, powerful network-wide ads & trackers blocking DNS server.")
 local configpath = uci:get("AdGuardHome","AdGuardHome","configpath")
 local binpath = uci:get("AdGuardHome","AdGuardHome","binpath")
 s = m:section(TypedSection, "AdGuardHome")
@@ -91,7 +92,12 @@ function m.on_commit(map)
 	elseif ucitracktest=="0" then
 		io.popen("/etc/init.d/AdGuardHome reload &")
 	else
-		fs.writefile("/var/run/AdGlucitest","")
+		fs.writefile("/var/run/AdGucitest","")
 	end
 end
+-- 页首与基础设置页一致：AdGuard Home 标题、服务状态卡、标签卡
+local st = m:section(SimpleSection)
+st.template = "AdGuardHome/AdGuardHome_status"
+st.agh_tab = "manual"
+table.insert(m.children, 1, table.remove(m.children))
 return m
